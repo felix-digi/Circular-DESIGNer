@@ -77,6 +77,7 @@ from material_import_dialog import MaterialImportDialog
 
 from pathlib import Path
 from material_update_dialog import open_material_update_dialog
+from assembly_mass import accumulate_volume_and_mass
 from assembly_time_service import compute_joining_assembly_time
 from classification_service import (
     collect_part_classifications,
@@ -1144,6 +1145,7 @@ class ProjectDialog(QDialog):
         self.tree.clear()
         self.complete_structure = self.make_duplicate_names_unique(self.complete_structure)
         for root_node in self.complete_structure:
+            self.accumulate_volume_and_mass(root_node)
             root_item = QTreeWidgetItem([
                 root_node['name'],
                 f"{round(root_node.get('volume [mm^3]', 0), 3)}" if root_node.get('volume [mm^3]') is not None else '',
@@ -1375,6 +1377,9 @@ class ProjectDialog(QDialog):
             for i, child in enumerate(node['components']):
                 if child['id'] == node_id:
                     del node['components'][i]
+                    if not node['components']:
+                        # An emptied assembly must not carry its old subtotal as a leaf mass.
+                        node['volume [mm^3]'] = node['mass [kg]'] = node['total mass [kg]'] = 0.0
                     return True
                 if self._remove_recursive(child, node_id):
                     return True
@@ -2273,66 +2278,8 @@ class ProjectDialog(QDialog):
                 out.append(n)
         return out
 
-    def accumulate_volume_and_mass(self, node: dict) -> tuple[float, float]:
-        """
-        Aggregate volume and mass up the tree, filling part/assembly totals.
-
-        Steps:
-            1. Read the node's own volume and mass (or treat None as 0.0).
-            2. If the node has no components (leaf):
-                a. Set total mass to its own mass, if non-zero.
-                b. Return (volume, mass).
-            3. If the node has children:
-                a. Recursively call accumulate_volume_and_mass() on each child.
-                b. Sum child volumes and child masses.
-                c. If the node has no own volume, set it to the sum of child volumes.
-                d. If the node has no own mass, set it to the sum of child masses.
-                e. Set total mass to the sum of child masses (or node mass if children have none).
-            4. Return the node's effective (volume, mass).
-
-        Args:
-            node (dict): A node dictionary representing an assembly, part, or solid.
-
-        Returns:
-            tuple[float, float]: A tuple (volume_mm3, mass_kg) for this node,
-            reflecting its own values or aggregated child values.
-
-        Notes:
-            Calls itself recursively to walk the entire tree in post-order.
-        """
-        vol_self = node["volume [mm^3]"] or 0.0
-        mass_self = node["mass [kg]"] or 0.0
-
-        comps = node.get("components") or []
-        if not comps:
-            # leaf (solid or collapsed single-solid part)
-            node["total mass [kg]"] = mass_self if mass_self != 0.0 else node.get("total mass [kg]")
-            return vol_self, mass_self
-
-        total_child_vol = 0.0
-        total_child_mass = 0.0
-        for ch in comps:
-            cv, cm = self.accumulate_volume_and_mass(ch)
-            total_child_vol += cv
-            total_child_mass += cm
-
-        # if this node has no own volume, adopt sum of children
-        if (node["volume [mm^3]"] is None or node["volume [mm^3]"] == 0.0) and total_child_vol != 0.0:
-            node["volume [mm^3]"] = total_child_vol
-            vol_self = total_child_vol
-
-        # if this node has no own mass, adopt sum of children
-        if (node["mass [kg]"] is None or node["mass [kg]"] == 0.0) and total_child_mass != 0.0:
-            node["mass [kg]"] = total_child_mass
-            mass_self = total_child_mass
-
-        # total mass = whole subtree
-        if total_child_mass != 0.0:
-            node["total mass [kg]"] = total_child_mass
-        elif mass_self != 0.0:
-            node["total mass [kg]"] = mass_self
-
-        return vol_self, mass_self
+    # Also used outside the project editor when reopening assessed structures.
+    accumulate_volume_and_mass = staticmethod(accumulate_volume_and_mass)
 
     def process_step_file(self):
         """
@@ -2370,11 +2317,7 @@ class ProjectDialog(QDialog):
             self.LOG.exception("Failed to read STEP: %s", e); return 3
         base_unit = "mm"
         self.complete_structure = self.build_tree_json(xde, base_unit)
-        for node in self.complete_structure:
-            self.accumulate_volume_and_mass(node)
-        
-        
-        # Show the structure in the tree widget
+        # Populate refreshes all assembly totals before displaying the tree.
         self.populate()
         self.tree.expandAll()
 
@@ -2523,35 +2466,20 @@ class ProjectDialog(QDialog):
             else:
                 mass = None
 
-            # Recursively enrich components and calculate their mass
-            components = [enrich_node(child) for child in tree.get('components', [])]
-
-            if components:
-                # Calculate total mass: sum of 'total mass [kg]' or 'mass [kg]' of components
-                total_mass = sum(
-                    child.get('total mass [kg]', child.get('mass [kg]', 0)) 
-                    for child in components 
-                    if child.get('total mass [kg]') is not None or child.get('mass [kg]') is not None
-                )
-                # Calculate total volume: sum of volumes of components
-                total_volume = sum(child['volume [mm^3]'] for child in components if child['volume [mm^3]'] is not None)
-            else:
-                total_mass = mass
-                total_volume = volume
-
             enriched = {
-                'id': node_id,
-                'name': tree['name'],
-                'volume [mm^3]': total_volume,
+                **tree,
+                'volume [mm^3]': volume,
                 'density [kg/mm^3]': density,
                 'material': material,
                 'mass [kg]': mass,
-                'total mass [kg]': total_mass,
-                'components': components
+                'total mass [kg]': mass,
+                'components': [enrich_node(child) for child in tree.get('components', [])],
             }
             return enriched
 
         self.complete_structure = [enrich_node(tree) for tree in hierarchy]
+        for root in self.complete_structure:
+            self.accumulate_volume_and_mass(root)
         return self.complete_structure
 
     def build_hierarchy(self, usage_matches):
@@ -2908,9 +2836,6 @@ class ProjectDialog(QDialog):
         dialog = EditComponentDialog(self, node_data=node)
         if dialog.exec() == QDialog.Accepted:
             node.update(dialog.get_data())
-            # Re-propagate totals from every root downward
-            for root_node in self.complete_structure:
-                self.accumulate_volume_and_mass(root_node)
             self.populate()
             self.tree.expandAll()
             QMessageBox.information(self, "Success", "Component updated successfully.")
@@ -3556,6 +3481,8 @@ class SelectionDialog(QDialog):
             # If all components are assessed, update assembly classifications
             classification_structure = load_json_file(self.classification_json)
             data = self.structure
+            for root in data.get("data", []):
+                accumulate_volume_and_mass(root)
             self.update_assembly_classification(data, classification_structure)
             dump_file(data, self.structure_file_path)  # Save the updated structure back to the file
 
@@ -6014,8 +5941,8 @@ class CalculationDialog(QDialog):
 
         #Collect additional information 
         additional_info = {
-            "Total Mass [kg]": round(total_mass, 3),
-            "Total Volume [mm^3]": round(total_volume, 3),
+            "Total Mass [kg]": round(total_mass, 3) if total_mass is not None else "N/A",
+            "Total Volume [mm^3]": round(total_volume, 3) if total_volume is not None else "N/A",
             "Number of Components": self.number_of_components,
             "Materials": material_fractions,
             "Number of Materials": len(self.material_list),
@@ -6032,8 +5959,8 @@ class CalculationDialog(QDialog):
         """
         Calculate the total mass and volume of the main assembly.
 
-        This method extracts the total mass and volume of the main assembly from the hierarchical
-        structure data (`self.data`). If the data is invalid or no main assembly is found, it returns 0 for both values.
+        Refresh the first assembly from its parts. Missing measurements are returned as
+        None. If the project has no assembly, return (0, 0).
 
         Args:
             None
@@ -6054,10 +5981,8 @@ class CalculationDialog(QDialog):
         # Find the first assembly in the list under the "data" key
         for item in self.data["data"]:
             if isinstance(item, dict) and "components" in item:
-                # Extract the total mass and volume of the main assembly
-                total_mass = item.get("total mass [kg]", 0)
-                total_volume = item.get("volume [mm^3]", 0)  # Convert mm^3 to m^3
-                return total_mass, total_volume
+                volume, mass = accumulate_volume_and_mass(item)
+                return mass, volume
 
         # If no valid assembly is found, return 0
         return 0, 0
@@ -6102,7 +6027,7 @@ class CalculationDialog(QDialog):
                 for fraction in component_fractions:
                     material_type = fraction.get("type")
                     percentage = fraction.get("percentage", 0)
-                    if material_type and component_mass > 0:
+                    if material_type and component_mass is not None and component_mass > 0:
                         # Calculate the mass contribution of this material type
                         material_mass = (percentage / 100) * component_mass
                         material_fractions[material_type] = material_fractions.get(material_type, 0) + material_mass
