@@ -1,13 +1,16 @@
 """Exercise the bundled project through the assessment and calculation dialogs."""
 
 import json
+from contextlib import chdir
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from PyQt5.QtWidgets import QApplication, QDialog
+from PyQt5.QtWidgets import QApplication, QDialog, QWidget
 
+from material_import_dialog import MaterialImportDialog
 from tool import CalculationDialog, Config, InfoDialog, MaterialParameterAssessmentDialog, SelectionDialog
 
 
@@ -27,14 +30,65 @@ class CableClampExampleTests(unittest.TestCase):
         self.path = Path(directory.name) / EXAMPLE.name
         self.path.write_bytes(EXAMPLE.read_bytes())
         self.config = Config()
-        for key, path in vars(self.config).items():
-            setattr(self.config, key, ROOT / path)
         self.enterContext(patch("tool.QMessageBox.information"))
         for level in ("warning", "critical"):
             self.enterContext(patch(f"tool.QMessageBox.{level}", side_effect=self.fail_on_message))
 
     def fail_on_message(self, parent, title, message, *args):
         self.fail(f"{title}: {message}")
+
+    def test_incomplete_alternative_material_does_not_block_calculation(self):
+        project = json.loads(self.path.read_bytes())
+        calc = CalculationDialog(project, str(self.path), self.config)
+        self.addCleanup(calc.close)
+        calc.start_calculation()
+        original_mass_score = calc.parameter_total_mass
+        recovery = calc.parameter_incineration_for_energy_recovery
+
+        # PP is a lighter reference for the clamp, not a part in the project.
+        calc.material_data["PP"]["density [kg/mm^3]"] = None
+        calc.start_calculation()
+        self.assertIn("All calculations completed successfully", calc.status_bar.text())
+        self.assertIn("PP", calc.status_bar.text())
+        self.assertGreater(calc.parameter_total_mass, original_mass_score)
+        self.assertEqual(calc.parameter_total_mass, 1.0)
+        self.assertEqual(calc.parameter_incineration_for_energy_recovery, recovery)
+        self.assertEqual(len(calc.r_strategy_scores), 10)
+
+    def test_no_valid_reference_density_leaves_mass_score_unavailable(self):
+        calc = CalculationDialog(json.loads(self.path.read_bytes()), str(self.path), self.config)
+        self.addCleanup(calc.close)
+        for material in calc.material_data.values():
+            material["density [kg/mm^3]"] = None
+        calc.start_calculation()
+        self.assertIn("All calculations completed successfully", calc.status_bar.text())
+        self.assertIsNone(calc.all_parameters["parameter_total_mass"])
+        self.assertIsNone(calc.goal_scores["Reduction of mass"])
+        self.assertEqual(len(calc.r_strategy_scores), 10)
+
+    def test_packaged_calculation_reads_data_beside_executable(self):
+        package = self.path.parent / "release"
+        data_dir = copytree(ROOT / "app_data", package / "app_data")
+        # Launch from a different directory with its own conflicting catalogue.
+        other = self.path.parent / "app_data"
+        other.mkdir()
+        (other / "materials_validation.json").write_text('{"materials": {}}')
+        with chdir(self.path.parent), patch("sys.frozen", True, create=True), \
+                patch("sys.executable", str(package / "circular_designer.exe")):
+            config = Config()
+            self.assertEqual(Path(config.materials_json), data_dir / "materials_validation.json")
+            self.assertEqual(config.joining_connections_json, ROOT / "joining_connections.json")
+            parent = QWidget()
+            self.addCleanup(parent.close)
+            parent.materials_json = config.materials_json
+            importer = MaterialImportDialog(parent)
+            self.addCleanup(importer.close)
+            self.assertEqual(Path(importer.materials_db_path_edit.text()), config.materials_json)
+            calc = CalculationDialog(json.loads(self.path.read_bytes()), str(self.path), config)
+            self.addCleanup(calc.close)
+            calc.start_calculation()
+            self.assertIn("All calculations completed successfully", calc.status_bar.text())
+            self.assertAlmostEqual(calc.parameter_total_mass, 0.95929203539823)
 
     def test_example_still_calculates_after_saving_every_part(self):
         project = json.loads(self.path.read_bytes())

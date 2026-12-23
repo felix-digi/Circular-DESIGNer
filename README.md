@@ -1,4 +1,4 @@
-# Circular-DESIGNer
+# Circular-DESIGNer v1.1.0
 
 ## Overview
 
@@ -10,28 +10,16 @@ Circular-DESIGNer is a prototype desktop and Python-based tool for working with 
 
 ### Run the Windows package
 
-Requirements:
-* Operating system: Windows 11
-* Other operating systems are not supported by this Windows executable.
-* Python: No Python installation is required. The application is packaged with its required Python components.
+The Windows package requires Windows 11 and includes Python.
 
-This release has been built and tested on Windows 11. Compatibility with other Windows versions is not guaranteed unless explicitly stated.
-
-1. Download the package from https://zenodo.org/records/21030411.
-2. If it is distributed as a ZIP archive, extract the complete archive before starting it.
-3. Start `circular_designer.exe`, e.g. by double-clicking.
-
-No Python installation is required for the packaged application.
-
-The application reads and writes JSON files from the folder app_data. So, the file circular_designer.exe must be run next to the folder app_data, which contains the JSON files. Since the JSON files are also appended to and overwritten, the exe file must be run from a user-writable directory, not from a protected location.
+1. Download the [v1.1.0 Windows package from Zenodo](https://zenodo.org/records/25561349).
+2. Extract the complete package into a folder where you can write files.
+3. Keep the `app_data` folder next to `circular_designer.exe`. The application reads and updates the JSON files in that folder.
+4. Start `circular_designer.exe`.
 
 ### Run from source
-**Tested environment:** Python 3.12 on Windows 11. Other operating systems have not been tested.
 
-Requirements:
-* Python 3.12
-* A supported operating system (just tested with Windows).
-* Git, if cloning the repository
+Use Python 3.12 and Git. The instructions below target Windows 11.
 
 Clone the repository and enter its directory:
 
@@ -163,9 +151,9 @@ This licence statement applies only after all relevant copyright holders, includ
 
 ### Citation
 
-When referencing this software in a report, deliverable or publication, use:
+Use the [citation metadata](CITATION.cff) for this version.
 
-> `Digiser, Riech & Nebel` (2026). *Circular DESIGNer*. Version `1.0.0`. Repository: `10.5281/zenodo.21030411`.
+> Digiser, F., Riech, J.-D., & Nebel, D. (2026). *Circular DESIGNer* (Version 1.1.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25561349](https://doi.org/10.5281/zenodo.25561349).
 
 Please also cite the applicable Catena-X semantic-model, AAS API, BPDM, BPN Discovery and Tractus-X SDK documentation used for the specific deployment or release.
 

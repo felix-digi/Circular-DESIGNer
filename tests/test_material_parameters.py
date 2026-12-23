@@ -28,6 +28,32 @@ class MaterialParameterTests(unittest.TestCase):
         self.calc = CalculationDialog({}, "", config)
         self.addCleanup(self.calc.close)
 
+    def test_only_positive_numeric_densities_can_be_mass_references(self):
+        density = "density [kg/mm^3]"
+        self.calc.unique_component_materials = [
+            {"component_name": "Clamp", "materials": ["unknown", "missing", "light", "heavy"]},
+            {"component_name": "Bolt", "materials": ["unknown"]},
+        ]
+        for invalid in (None, 0, -1, True, False, "1e-6", float("inf"), float("nan")):
+            with self.subTest(density=invalid):
+                self.calc.material_data = {
+                    "unknown": {density: invalid},
+                    "light": {density: 1.13e-6},
+                    "heavy": {density: 7.85e-6},
+                }
+                self.assertEqual(self.calc.find_lowest_density_material(), {"unknown", "missing"})
+                self.assertEqual(self.calc.lowest_density_materials, [
+                    {"component_name": "Clamp", "lowest_density_material": "light", "density": 1.13e-6}
+                ])
+
+    def test_incomplete_used_material_identifies_the_field_to_update(self):
+        self.calc.material_list = ["PLASTIC_PA66"]
+        for field in ("recycling_percentage", "recyclate_content"):
+            with self.subTest(field=field):
+                self.calc.material_data = {"PLASTIC_PA66": {field: None}}
+                with self.assertRaisesRegex(ValueError, f"Update Material.*{field}.*PLASTIC_PA66"):
+                    self.calc.calculate_recycling_and_recyclate_content()
+
     def test_material_count_caps_seventeen_reference_groups_over_thirteen(self):
         # The supplied Tailgate classification produces 17 distinct reference
         # groups; 17 / 13 previously appeared as 1.31 in the parameter results.
