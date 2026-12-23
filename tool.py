@@ -297,12 +297,16 @@ class Config:
         goal_to_r_strategy_json (str): Path to the JSON file mapping goals to R strategies.
     """
     def __init__(self):
+        # PyInstaller extracts bundled resources under BASE_DIR. Editable
+        # catalogues and weights live beside the executable, even for shortcuts.
+        app_dir = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else BASE_DIR
+        data_dir = app_dir / 'app_data'
         self.category_file = BASE_DIR / 'categories.json'
-        self.classification_json = 'app_data/classification_validation.json'
         self.joining_connections_json = BASE_DIR / 'joining_connections.json'
-        self.materials_json = 'app_data/materials_validation.json'
-        self.parameter_to_goal_json = 'app_data/parameter_to_goal.json'
-        self.goal_to_r_strategy_json = 'app_data/goal_to_r_strategy.json'
+        self.classification_json = data_dir / 'classification_validation.json'
+        self.materials_json = data_dir / 'materials_validation.json'
+        self.parameter_to_goal_json = data_dir / 'parameter_to_goal.json'
+        self.goal_to_r_strategy_json = data_dir / 'goal_to_r_strategy.json'
 
 
 class MainWindow(QMainWindow):
@@ -2859,7 +2863,7 @@ class AddComponentDialog(QDialog):
         if hasattr(parent, 'config') and parent.config:
             materials_path = parent.config.materials_json
         else:
-            materials_path = "app_data/materials_validation.json"
+            materials_path = Config().materials_json
 
         try:
             with open(materials_path, 'r', encoding='utf-8') as f:
@@ -2997,7 +3001,7 @@ class EditComponentDialog(QDialog):
         if hasattr(parent, 'config') and parent.config:
             materials_path = parent.config.materials_json
         else:
-            materials_path = "app_data/materials_validation.json"
+            materials_path = Config().materials_json
 
         try:
             with open(materials_path, 'r', encoding='utf-8') as f:
@@ -5534,7 +5538,7 @@ class MaterialParameterAssessmentDialog(QDialog):
             if parent_config:
                 materials_path = parent_config.materials_json
             else:
-                materials_path = "app_data/materials_validation.json"
+                materials_path = Config().materials_json
             with open(materials_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
                 materials_db = data.get("materials", {})
@@ -5669,6 +5673,11 @@ class MaterialParameterAssessmentDialog(QDialog):
             "availability": self.availability_combo.currentText(),
         }
 
+def _positive_measurement(value):
+    """JSON measurements must be finite, positive numbers. Exclude booleans."""
+    return type(value) in (int, float) and 0 < value < math.inf
+
+
 class CalculationDialog(QDialog):
     """
     A dialog for initiating and managing calculations.
@@ -5754,6 +5763,8 @@ class CalculationDialog(QDialog):
 
         # Add the status bar
         self.status_bar = QLabel("Status: Ready")
+        self.status_bar.setTextFormat(Qt.PlainText)
+        self.status_bar.setWordWrap(True)
         self.status_bar.setStyleSheet("padding: 5px; border: 1px solid #ccc; background-color: #f9f9f9;")
         layout.addWidget(self.status_bar)
 
@@ -5833,11 +5844,13 @@ class CalculationDialog(QDialog):
             # Collect unique materials for all components
             self.collect_unique_component_materials()
 
-            # Collect unique materials for all components
-            self.find_lowest_density_material()
-
-            # Calculate the parameter total mass
-
+            skipped = self.find_lowest_density_material()
+            if skipped:
+                self.status_bar.setText(
+                    self.status_bar.text()
+                    + f"Mass comparison skipped materials with missing or invalid density in "
+                    f"{self.material_file_path}: {', '.join(sorted(skipped))}\n"
+                )
             self.calculate_parameter_total_mass()
 
             # Calculate the parameter number of components
@@ -6604,7 +6617,7 @@ class CalculationDialog(QDialog):
             None
 
         Returns:
-            None
+            set: Names of reference materials without a usable density.
 
         Notes:
             - The method assumes that `self.unique_component_materials` contains a list of components,
@@ -6619,6 +6632,7 @@ class CalculationDialog(QDialog):
 
         # Initialize a list to store the results
         lowest_density_materials = []
+        skipped = set()
 
         # Iterate over each component in unique_component_materials
         for entry in self.unique_component_materials:
@@ -6630,11 +6644,13 @@ class CalculationDialog(QDialog):
             lowest_density_material = None
             for material in materials:
                 material_data = self.material_data.get(material)
-                if material_data and "density [kg/mm^3]" in material_data:
-                    density = material_data["density [kg/mm^3]"]
-                    if density < lowest_density:
-                        lowest_density = density
-                        lowest_density_material = material
+                density = material_data.get("density [kg/mm^3]") if material_data else None
+                if not _positive_measurement(density):
+                    skipped.add(str(material))
+                    continue
+                if density < lowest_density:
+                    lowest_density = density
+                    lowest_density_material = material
 
             # Store the result for the component
             if lowest_density_material:
@@ -6646,6 +6662,7 @@ class CalculationDialog(QDialog):
 
         # Store the results in self
         self.lowest_density_materials = lowest_density_materials
+        return skipped
     
     def calculate_parameter_total_mass(self):
         """
@@ -6678,7 +6695,9 @@ class CalculationDialog(QDialog):
                     component_name = component.get("name", "Unnamed Component")
                     volume = component.get("volume [mm^3]", 0)
                     current_density = component.get("density [kg/mm^3]", None)
-                    current_mass = volume * current_density if current_density else None
+                    if not _positive_measurement(volume) or not _positive_measurement(current_density):
+                        continue
+                    current_mass = volume * current_density
 
                     # Find the lowest density material for the component
                     lowest_density_entry = next(
@@ -7094,6 +7113,13 @@ class CalculationDialog(QDialog):
         for material in self.material_list:
             if material in self.material_data:
                 material_info = self.material_data[material]
+                for field in ("recycling_percentage", "recyclate_content"):
+                    value = material_info.get(field, 0)
+                    if type(value) not in (int, float) or not 0 <= value <= 100:
+                        raise ValueError(
+                            f"Use Materials > Update Material to set {field} for {material!r} "
+                            f"to a percentage between 0 and 100 in {self.material_file_path}."
+                        )
                 total_recycling_percentage += material_info.get("recycling_percentage", 0)
                 total_recyclate_content += material_info.get("recyclate_content", 0)
                 material_count += 1
