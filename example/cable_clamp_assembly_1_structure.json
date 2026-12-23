@@ -8,7 +8,7 @@
             "volume [mm^3]": 78285.69888174173,
             "density [kg/mm^3]": null,
             "material": null,
-            "mass [kg]": 0.043613075902371214,
+            "mass [kg]": 0.14805199641502442,
             "total mass [kg]": 0.14805199641502442,
             "components": [
                 {
@@ -52,7 +52,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "PLASTIC_PA66": {},
+                        "PLASTIC_PA66": {
+                            "recycling_percentage": 30,
+                            "recyclate_content": 0,
+                            "recycling_criticality": true,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": true,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": false,
+                            "availability": "Nationally"
+                        },
                         "assessed_material": "PLASTIC_PA66"
                     },
                     "development_parameters": {
@@ -109,7 +120,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "PLASTIC_PA66": {},
+                        "PLASTIC_PA66": {
+                            "recycling_percentage": 30,
+                            "recyclate_content": 0,
+                            "recycling_criticality": true,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": true,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": false,
+                            "availability": "Nationally"
+                        },
                         "assessed_material": "PLASTIC_PA66"
                     },
                     "development_parameters": {
@@ -162,7 +184,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "S235JR": {},
+                        "S235JR": {
+                            "recycling_percentage": 80,
+                            "recyclate_content": 0,
+                            "recycling_criticality": false,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": false,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": true,
+                            "availability": "Regionally"
+                        },
                         "assessed_material": "S235JR"
                     },
                     "development_parameters": {
@@ -212,7 +245,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "S235JR": {},
+                        "S235JR": {
+                            "recycling_percentage": 80,
+                            "recyclate_content": 0,
+                            "recycling_criticality": false,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": false,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": true,
+                            "availability": "Regionally"
+                        },
                         "assessed_material": "S235JR"
                     },
                     "development_parameters": {
@@ -265,7 +309,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "S235JR": {},
+                        "S235JR": {
+                            "recycling_percentage": 80,
+                            "recyclate_content": 0,
+                            "recycling_criticality": false,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": false,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": true,
+                            "availability": "Regionally"
+                        },
                         "assessed_material": "S235JR"
                     },
                     "development_parameters": {
@@ -317,7 +372,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "S235JR": {},
+                        "S235JR": {
+                            "recycling_percentage": 80,
+                            "recyclate_content": 0,
+                            "recycling_criticality": false,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": false,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": true,
+                            "availability": "Regionally"
+                        },
                         "assessed_material": "S235JR"
                     },
                     "development_parameters": {
@@ -370,7 +436,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "S235JR": {},
+                        "S235JR": {
+                            "recycling_percentage": 80,
+                            "recyclate_content": 0,
+                            "recycling_criticality": false,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": false,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": true,
+                            "availability": "Regionally"
+                        },
                         "assessed_material": "S235JR"
                     },
                     "development_parameters": {
@@ -420,7 +497,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "S235JR": {},
+                        "S235JR": {
+                            "recycling_percentage": 80,
+                            "recyclate_content": 0,
+                            "recycling_criticality": false,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": false,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": true,
+                            "availability": "Regionally"
+                        },
                         "assessed_material": "S235JR"
                     },
                     "development_parameters": {
@@ -473,7 +561,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "S235JR": {},
+                        "S235JR": {
+                            "recycling_percentage": 80,
+                            "recyclate_content": 0,
+                            "recycling_criticality": false,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": false,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": true,
+                            "availability": "Regionally"
+                        },
                         "assessed_material": "S235JR"
                     },
                     "development_parameters": {
@@ -523,7 +622,18 @@
                                 "percentage": 100.0
                             }
                         ],
-                        "S235JR": {},
+                        "S235JR": {
+                            "recycling_percentage": 80,
+                            "recyclate_content": 0,
+                            "recycling_criticality": false,
+                            "incineration_for_energy_recovery": false,
+                            "environmental_harmfulness": true,
+                            "health_harmfulness": false,
+                            "monomaterial": true,
+                            "additives_or_fillers": false,
+                            "surface_coatings": true,
+                            "availability": "Regionally"
+                        },
                         "assessed_material": "S235JR"
                     },
                     "development_parameters": {
@@ -541,7 +651,8 @@
                         "upcycling_potential": "No"
                     }
                 }
-            ]
+            ],
+            "classification": "Two-Part Cable Clamp Assembly"
         }
     ],
     "classification": "Two-Part Cable Clamp Assembly"

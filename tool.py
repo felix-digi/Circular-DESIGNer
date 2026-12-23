@@ -3546,8 +3546,9 @@ class InfoDialog(QDialog):
         self.material_file_path = config.materials_json
         self.joining_json_path = config.joining_connections_json
         self.classification_json = config.classification_json
+        self.config = config
         self.category_path = config.category_file
-        self.material_parameters = {}
+        self.material_parameters = deepcopy(item_data.get("material_parameters") or {})
         self.init_ui()
         self.deleted_connection = False
     
@@ -3851,12 +3852,11 @@ class InfoDialog(QDialog):
 
                 # Button: assess material
                 self.assess_material_button = QPushButton("Assess Material")
-                is_assessed = current_material in getattr(self, "material_parameters", {})
-                self.assess_material_button.setEnabled(not is_assessed)
                 self.assess_material_button.clicked.connect(self._on_assess_material_button_clicked)
 
                 # Connect combo change to status update
                 self.material_combo.currentIndexChanged.connect(self._update_material_status)
+                self._update_material_status()
 
                 self.material_row_layout.addWidget(QLabel("Material:"))
                 self.material_row_layout.addWidget(self.material_combo, 2)
@@ -3991,10 +3991,10 @@ class InfoDialog(QDialog):
         """
         self.classification_data = load_json_file(self.classification_json)
 
-        # Get the classification text that is already in basic_parameters
-        classification_item = self.item_data.get("basic_parameters", {}).get("classification", [])
-        if classification_item is None:
-            classification_item = []  # Default to an empty list if the key is missing or None
+        # Match whole names, including when a saved class contains another
+        # class name (e.g. "Socket Head Cap Screws" contains "Screws").
+        saved = self.item_data.get("basic_parameters", {}).get("classification")
+        classifications = [saved] if isinstance(saved, str) else (saved or [])
 
         def populate_tree(parent_item, data):
             """
@@ -4015,8 +4015,7 @@ class InfoDialog(QDialog):
                     # Check if the dictionary only contains the "Examples" key
                     if isinstance(value, dict) and len(value) == 1 and "Examples" in value:
                         tree_item = QTreeWidgetItem(parent_item, [key])
-                        # Preset checkbox state based on classification_item
-                        if key in classification_item:
+                        if key in classifications:
                             tree_item.setCheckState(0, Qt.Checked)
                         else:
                             tree_item.setCheckState(0, Qt.Unchecked)
@@ -4033,7 +4032,7 @@ class InfoDialog(QDialog):
                     else:
                         # Add non-dictionary entries as tree items
                         tree_item = QTreeWidgetItem(parent_item, [entry])
-                        if entry in classification_item:
+                        if entry in classifications:
                             tree_item.setCheckState(0, Qt.Checked)  # Set checkbox to checked
                         else:
                             tree_item.setCheckState(0, Qt.Unchecked)  # Set checkbox to unchecked
@@ -4636,10 +4635,6 @@ class InfoDialog(QDialog):
                 self.material_parameters = {}
             self.material_parameters[mat_key] = material_data
 
-            # Disable button (now assessed)
-            self.assess_material_button.setEnabled(False)
-
-            # Update dropdown text to show status
             self._update_material_status()
             return True
         return False
@@ -4649,12 +4644,13 @@ class InfoDialog(QDialog):
         if not hasattr(self, "material_combo"):
             return
         mat_key = self.material_combo.currentData()
+        self.assess_material_button.setEnabled(bool(mat_key))
         if not mat_key:
             return
 
         # Check if fully assessed
         if mat_key in self.material_parameters:
-            data = self.material_parameters[mat_key]
+            data = self.material_parameters[mat_key] or {}
             required = [
                 "recycling_percentage", "recyclate_content", "recycling_criticality",
                 "incineration_for_energy_recovery",
@@ -5545,9 +5541,13 @@ class MaterialParameterAssessmentDialog(QDialog):
         except Exception as e:
             print(f"⚠️ Materialien konnten nicht geladen werden: {e}")
 
-        # Get material data (existing from DB or default)
-        self.material_data = materials_db.get(material_name, {})
+        # Keep saved part assessments when reopening the editor. Older
+        # assessments can inherit missing fields from the material catalogue.
+        self.material_data = materials_db.get(material_name, {}).copy()
         self.density = self.material_data.get("density [kg/mm^3]")
+        saved = getattr(parent, "material_parameters", {}).get(material_name)
+        if isinstance(saved, dict):
+            self.material_data.update(saved)
 
         # Layout
         layout = QVBoxLayout(self)
