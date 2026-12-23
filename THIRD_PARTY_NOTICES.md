@@ -2,11 +2,9 @@
 
 ## Release scope
 
-This notice applies to Circular DESIGNer, release v1.0.0, built with Python 3.12.3 on 30th June 2026.
+This notice applies to Circular DESIGNer v1.1.0, dated 23 December 2026.
 
-The authoritative dependency inventory for this release is:
-
-* `requirements-lock.txt`
+The [dependency lockfile](requirements-lock.txt) lists the versions used for this release.
 
 ## Direct dependencies
 
@@ -33,7 +31,7 @@ Where licence terms require preservation of licence text, copyright notices, att
 
 ## Python runtime
 
-This packaged application was built with CPython 3.12.3, 64-bit.
+Circular DESIGNer v1.1.0 targets Python 3.12.
 
 The Python runtime and standard library are licensed under the Python
 Software Foundation License Version 2. The corresponding licence text is
@@ -41,4 +39,4 @@ included in `licenses/Python-3.12.3-LICENSE.txt`.
 
 ## Python standard library
 
-The application also uses Python standard-library modules. These are supplied with the Python runtime and are not listed module-by-module in this notice. The Python runtime version used for this release is recorded above.
+The application also uses Python standard-library modules. These are supplied with the Python runtime and are not listed module-by-module in this notice.
