@@ -46,7 +46,7 @@ class CableClampExampleTests(unittest.TestCase):
         for index, part in enumerate(root["components"]):
             with self.subTest(part=part["name"]):
                 saved = part["material_parameters"][part["material"]]
-                self.assertIs(saved[RECOVERY], False)
+                self.assertIs(saved[RECOVERY], part["material"] == "PLASTIC_PA66")
                 current = selection.structure["data"][0]["components"][index]
                 editor = InfoDialog(current, selection.structure, str(self.path), self.config)
                 self.addCleanup(editor.close)
@@ -67,12 +67,15 @@ class CableClampExampleTests(unittest.TestCase):
         calculation.start_calculation()
         self.assertEqual(calculation.number_of_components, 10)
         self.assertEqual(calculation.number_of_joining_connections, 2)
-        self.assertEqual(calculation.all_parameters[f"parameter_{RECOVERY}"], 0.0)
+        pa66_mass = sum(part["mass [kg]"] for part in root["components"]
+                        if part["material"] == "PLASTIC_PA66")
+        self.assertAlmostEqual(calculation.all_parameters[f"parameter_{RECOVERY}"],
+                               pa66_mass / root["total mass [kg]"])
         self.assertEqual(set(calculation.r_strategy_scores), {f"R{i}" for i in range(10)})
 
     def test_older_assessment_can_fill_missing_recovery_without_losing_saved_values(self):
         catalogue = json.loads(self.config.materials_json.read_bytes())
-        catalogue["materials"]["PLASTIC_PA66"][RECOVERY] = True
+        catalogue["materials"]["PLASTIC_PA66"][RECOVERY] = False
         self.config.materials_json = self.path.with_name("materials.json")
         self.config.materials_json.write_text(json.dumps(catalogue))
         project = json.loads(self.path.read_bytes())
@@ -88,4 +91,4 @@ class CableClampExampleTests(unittest.TestCase):
         saved = json.loads(self.path.read_bytes())["data"][0]["components"][0]
         assessment = saved["material_parameters"][key]
         self.assertEqual(assessment["recycling_percentage"], 42)
-        self.assertIs(assessment[RECOVERY], True)
+        self.assertIs(assessment[RECOVERY], False)

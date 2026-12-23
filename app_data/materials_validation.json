@@ -17,7 +17,7 @@
             "recycling_percentage": 30,
             "recyclate_content": 0,
             "recycling_criticality": true,
-            "incineration_for_energy_recovery": false,
+            "incineration_for_energy_recovery": true,
             "environmental_harmfulness": true,
             "health_harmfulness": true,
             "monomaterial": true,
